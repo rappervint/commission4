@@ -28,6 +28,7 @@ def init_db():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 customer_info TEXT NOT NULL,
                 order_date TEXT NOT NULL,
+                discount REAL NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         """)
@@ -38,9 +39,19 @@ def init_db():
                 item_name TEXT NOT NULL,
                 price REAL NOT NULL DEFAULT 0,
                 quantity INTEGER NOT NULL DEFAULT 1,
+                discount REAL NOT NULL DEFAULT 0,
                 FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
             );
         """)
+        # Migrate existing tables if discount column is missing
+        order_cols = {row['name'] for row in conn.execute("PRAGMA table_info(orders)").fetchall()}
+        if 'discount' not in order_cols:
+            conn.execute("ALTER TABLE orders ADD COLUMN discount REAL NOT NULL DEFAULT 0;")
+
+        item_cols = {row['name'] for row in conn.execute("PRAGMA table_info(order_items)").fetchall()}
+        if 'discount' not in item_cols:
+            conn.execute("ALTER TABLE order_items ADD COLUMN discount REAL NOT NULL DEFAULT 0;")
+
         # Indexing for fast period query
         conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_date ON orders(order_date);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_items_order_id ON order_items(order_id);")
@@ -171,7 +182,7 @@ def api_get_cycle_orders():
     
     # Query orders within cycle dates
     orders_rows = conn.execute("""
-        SELECT id, customer_info, order_date, created_at
+        SELECT id, customer_info, order_date, discount, created_at
         FROM orders
         WHERE order_date >= ? AND order_date <= ?
         ORDER BY order_date DESC, id DESC;
@@ -179,35 +190,45 @@ def api_get_cycle_orders():
 
     orders_list = []
     total_cycle_revenue = 0.0
+    total_cycle_discount = 0.0
 
     for order_row in orders_rows:
         order_id = order_row['id']
         items_rows = conn.execute("""
-            SELECT id, item_name, price, quantity
+            SELECT id, item_name, price, quantity, discount
             FROM order_items
             WHERE order_id = ?
             ORDER BY id ASC;
         """, (order_id,)).fetchall()
 
         items = []
-        order_total = 0.0
+        items_total = 0.0
+        order_item_discounts = 0.0
         for item in items_rows:
             p = float(item['price'])
             q = int(item['quantity'])
-            subtotal = p * q
+            d = max(0.0, float(item['discount'] or 0))
+            raw_subtotal = p * q
+            subtotal = max(0.0, raw_subtotal - d)
             item_comm = round(subtotal * 0.04, 2)
-            order_total += subtotal
+            items_total += subtotal
+            order_item_discounts += d
             items.append({
                 'id': item['id'],
                 'item_name': item['item_name'],
                 'price': p,
                 'quantity': q,
+                'discount': d,
+                'raw_subtotal': raw_subtotal,
                 'subtotal': subtotal,
                 'commission': item_comm
             })
 
+        order_discount = max(0.0, float(order_row['discount'] or 0))
+        order_total = max(0.0, items_total - order_discount)
         order_commission = round(order_total * 0.04, 2)
         total_cycle_revenue += order_total
+        total_cycle_discount += (order_discount + order_item_discounts)
 
         # Format display date (dd/mm/yyyy)
         try:
@@ -224,6 +245,8 @@ def api_get_cycle_orders():
             'created_at': order_row['created_at'],
             'items': items,
             'items_count': len(items),
+            'items_total': items_total,
+            'discount': order_discount,
             'total_amount': order_total,
             'commission_4pct': order_commission
         })
@@ -239,6 +262,7 @@ def api_get_cycle_orders():
             'total_orders': len(orders_list),
             'total_revenue': total_cycle_revenue,
             'total_commission': total_cycle_commission,
+            'total_discount': total_cycle_discount,
             'commission_rate': 0.04
         },
         'orders': orders_list
@@ -263,43 +287,49 @@ def api_get_order(order_id):
             'id': order['id'],
             'customer_info': order['customer_info'],
             'order_date': order['order_date'],
+            'discount': max(0.0, float(order['discount'] or 0)),
             'items': [{
                 'id': it['id'],
                 'item_name': it['item_name'],
                 'price': float(it['price']),
-                'quantity': int(it['quantity'])
+                'quantity': int(it['quantity']),
+                'discount': max(0.0, float(it['discount'] or 0))
             } for it in items]
         }
     })
 
 
-@app.route('/api/orders', methods=['POST'])
-@login_required
-def api_create_order():
-    data = request.get_json() or {}
+def _parse_order_payload(data, date_error_msg):
+    """Validate and normalize order creation/update payload."""
     customer_info = (data.get('customer_info') or '').strip()
     order_date = (data.get('order_date') or '').strip()
     items = data.get('items', [])
 
     if not customer_info:
-        return jsonify({'success': False, 'message': 'Vui lòng nhập Biển số xe hoặc Tên khách'}), 400
+        return None, (jsonify({'success': False, 'message': 'Vui lòng nhập Biển số xe hoặc Tên khách'}), 400)
     if not order_date:
-        return jsonify({'success': False, 'message': 'Vui lòng chọn ngày tạo đơn'}), 400
+        return None, (jsonify({'success': False, 'message': date_error_msg}), 400)
     if not items or not isinstance(items, list) or len(items) == 0:
-        return jsonify({'success': False, 'message': 'Hóa đơn phải có ít nhất 1 món hàng'}), 400
+        return None, (jsonify({'success': False, 'message': 'Hóa đơn phải có ít nhất 1 món hàng'}), 400)
 
-    # Validate items
+    try:
+        order_discount = float(data.get('discount', 0) or 0)
+        if order_discount < 0:
+            raise ValueError()
+    except (ValueError, TypeError):
+        return None, (jsonify({'success': False, 'message': 'Giảm giá hóa đơn không hợp lệ'}), 400)
+
     valid_items = []
     for idx, item in enumerate(items):
         item_name = (item.get('item_name') or '').strip()
         if not item_name:
-            return jsonify({'success': False, 'message': f'Dòng {idx+1}: Tên món không được để trống'}), 400
+            return None, (jsonify({'success': False, 'message': f'Dòng {idx+1}: Tên món không được để trống'}), 400)
         try:
             price = float(item.get('price', 0))
             if price < 0:
                 raise ValueError()
         except (ValueError, TypeError):
-            return jsonify({'success': False, 'message': f'Dòng {idx+1}: Đơn giá không hợp lệ'}), 400
+            return None, (jsonify({'success': False, 'message': f'Dòng {idx+1}: Đơn giá không hợp lệ'}), 400)
 
         try:
             quantity = int(item.get('quantity', 1))
@@ -308,22 +338,45 @@ def api_create_order():
         except (ValueError, TypeError):
             quantity = 1
 
-        valid_items.append((item_name, price, quantity))
+        try:
+            item_discount = float(item.get('discount', 0) or 0)
+            if item_discount < 0:
+                raise ValueError()
+        except (ValueError, TypeError):
+            return None, (jsonify({'success': False, 'message': f'Dòng {idx+1}: Giảm giá món không hợp lệ'}), 400)
+
+        valid_items.append((item_name, price, quantity, item_discount))
+
+    return {
+        'customer_info': customer_info,
+        'order_date': order_date,
+        'discount': order_discount,
+        'items': valid_items
+    }, None
+
+
+@app.route('/api/orders', methods=['POST'])
+@login_required
+def api_create_order():
+    data = request.get_json() or {}
+    parsed, err = _parse_order_payload(data, 'Vui lòng chọn ngày tạo đơn')
+    if err:
+        return err
 
     conn = get_db()
     with conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO orders (customer_info, order_date)
-            VALUES (?, ?)
-        """, (customer_info, order_date))
+            INSERT INTO orders (customer_info, order_date, discount)
+            VALUES (?, ?, ?)
+        """, (parsed['customer_info'], parsed['order_date'], parsed['discount']))
         order_id = cursor.lastrowid
 
-        for item_name, price, quantity in valid_items:
+        for item_name, price, quantity, item_discount in parsed['items']:
             cursor.execute("""
-                INSERT INTO order_items (order_id, item_name, price, quantity)
-                VALUES (?, ?, ?, ?)
-            """, (order_id, item_name, price, quantity))
+                INSERT INTO order_items (order_id, item_name, price, quantity, discount)
+                VALUES (?, ?, ?, ?, ?)
+            """, (order_id, item_name, price, quantity, item_discount))
 
     conn.close()
     return jsonify({'success': True, 'message': 'Tạo đơn hàng thành công!', 'order_id': order_id})
@@ -333,37 +386,9 @@ def api_create_order():
 @login_required
 def api_update_order(order_id):
     data = request.get_json() or {}
-    customer_info = (data.get('customer_info') or '').strip()
-    order_date = (data.get('order_date') or '').strip()
-    items = data.get('items', [])
-
-    if not customer_info:
-        return jsonify({'success': False, 'message': 'Vui lòng nhập Biển số xe hoặc Tên khách'}), 400
-    if not order_date:
-        return jsonify({'success': False, 'message': 'Vui lòng chọn ngày hóa đơn'}), 400
-    if not items or not isinstance(items, list) or len(items) == 0:
-        return jsonify({'success': False, 'message': 'Hóa đơn phải có ít nhất 1 món hàng'}), 400
-
-    valid_items = []
-    for idx, item in enumerate(items):
-        item_name = (item.get('item_name') or '').strip()
-        if not item_name:
-            return jsonify({'success': False, 'message': f'Dòng {idx+1}: Tên món không được để trống'}), 400
-        try:
-            price = float(item.get('price', 0))
-            if price < 0:
-                raise ValueError()
-        except (ValueError, TypeError):
-            return jsonify({'success': False, 'message': f'Dòng {idx+1}: Đơn giá không hợp lệ'}), 400
-
-        try:
-            quantity = int(item.get('quantity', 1))
-            if quantity < 1:
-                quantity = 1
-        except (ValueError, TypeError):
-            quantity = 1
-
-        valid_items.append((item_name, price, quantity))
+    parsed, err = _parse_order_payload(data, 'Vui lòng chọn ngày hóa đơn')
+    if err:
+        return err
 
     conn = get_db()
     with conn:
@@ -377,17 +402,17 @@ def api_update_order(order_id):
         # Update order header
         cursor.execute("""
             UPDATE orders
-            SET customer_info = ?, order_date = ?
+            SET customer_info = ?, order_date = ?, discount = ?
             WHERE id = ?
-        """, (customer_info, order_date, order_id))
+        """, (parsed['customer_info'], parsed['order_date'], parsed['discount'], order_id))
 
         # Clear existing items and re-insert
         cursor.execute("DELETE FROM order_items WHERE order_id = ?", (order_id,))
-        for item_name, price, quantity in valid_items:
+        for item_name, price, quantity, item_discount in parsed['items']:
             cursor.execute("""
-                INSERT INTO order_items (order_id, item_name, price, quantity)
-                VALUES (?, ?, ?, ?)
-            """, (order_id, item_name, price, quantity))
+                INSERT INTO order_items (order_id, item_name, price, quantity, discount)
+                VALUES (?, ?, ?, ?, ?)
+            """, (order_id, item_name, price, quantity, item_discount))
 
     conn.close()
     return jsonify({'success': True, 'message': 'Cập nhật đơn hàng thành công!'})

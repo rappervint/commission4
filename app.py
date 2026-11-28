@@ -29,6 +29,7 @@ def init_db():
                 customer_info TEXT NOT NULL,
                 order_date TEXT NOT NULL,
                 discount REAL NOT NULL DEFAULT 0,
+                discount_input TEXT NOT NULL DEFAULT '',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         """)
@@ -40,17 +41,22 @@ def init_db():
                 price REAL NOT NULL DEFAULT 0,
                 quantity INTEGER NOT NULL DEFAULT 1,
                 discount REAL NOT NULL DEFAULT 0,
+                discount_input TEXT NOT NULL DEFAULT '',
                 FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
             );
         """)
-        # Migrate existing tables if discount column is missing
+        # Migrate existing tables if discount columns are missing
         order_cols = {row['name'] for row in conn.execute("PRAGMA table_info(orders)").fetchall()}
         if 'discount' not in order_cols:
             conn.execute("ALTER TABLE orders ADD COLUMN discount REAL NOT NULL DEFAULT 0;")
+        if 'discount_input' not in order_cols:
+            conn.execute("ALTER TABLE orders ADD COLUMN discount_input TEXT NOT NULL DEFAULT '';")
 
         item_cols = {row['name'] for row in conn.execute("PRAGMA table_info(order_items)").fetchall()}
         if 'discount' not in item_cols:
             conn.execute("ALTER TABLE order_items ADD COLUMN discount REAL NOT NULL DEFAULT 0;")
+        if 'discount_input' not in item_cols:
+            conn.execute("ALTER TABLE order_items ADD COLUMN discount_input TEXT NOT NULL DEFAULT '';")
 
         # Indexing for fast period query
         conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_date ON orders(order_date);")
@@ -182,7 +188,7 @@ def api_get_cycle_orders():
     
     # Query orders within cycle dates
     orders_rows = conn.execute("""
-        SELECT id, customer_info, order_date, discount, created_at
+        SELECT id, customer_info, order_date, discount, discount_input, created_at
         FROM orders
         WHERE order_date >= ? AND order_date <= ?
         ORDER BY order_date DESC, id DESC;
@@ -195,7 +201,7 @@ def api_get_cycle_orders():
     for order_row in orders_rows:
         order_id = order_row['id']
         items_rows = conn.execute("""
-            SELECT id, item_name, price, quantity, discount
+            SELECT id, item_name, price, quantity, discount, discount_input
             FROM order_items
             WHERE order_id = ?
             ORDER BY id ASC;
@@ -207,8 +213,12 @@ def api_get_cycle_orders():
         for item in items_rows:
             p = float(item['price'])
             q = int(item['quantity'])
-            d = max(0.0, float(item['discount'] or 0))
             raw_subtotal = p * q
+            d_input = (item['discount_input'] or '').strip()
+            if d_input.endswith('%'):
+                d, _ = _resolve_discount(d_input, raw_subtotal)
+            else:
+                d = max(0.0, float(item['discount'] or 0))
             subtotal = max(0.0, raw_subtotal - d)
             item_comm = round(subtotal * 0.04, 2)
             items_total += subtotal
@@ -219,12 +229,17 @@ def api_get_cycle_orders():
                 'price': p,
                 'quantity': q,
                 'discount': d,
+                'discount_input': d_input or (str(int(d)) if d > 0 else ''),
                 'raw_subtotal': raw_subtotal,
                 'subtotal': subtotal,
                 'commission': item_comm
             })
 
-        order_discount = max(0.0, float(order_row['discount'] or 0))
+        order_d_input = (order_row['discount_input'] or '').strip()
+        if order_d_input.endswith('%'):
+            order_discount, _ = _resolve_discount(order_d_input, items_total)
+        else:
+            order_discount = max(0.0, float(order_row['discount'] or 0))
         order_total = max(0.0, items_total - order_discount)
         order_commission = round(order_total * 0.04, 2)
         total_cycle_revenue += order_total
@@ -247,6 +262,7 @@ def api_get_cycle_orders():
             'items_count': len(items),
             'items_total': items_total,
             'discount': order_discount,
+            'discount_input': order_d_input or (str(int(order_discount)) if order_discount > 0 else ''),
             'total_amount': order_total,
             'commission_4pct': order_commission
         })
@@ -281,22 +297,71 @@ def api_get_order(order_id):
     items = conn.execute("SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC", (order_id,)).fetchall()
     conn.close()
 
+    order_d = max(0.0, float(order['discount'] or 0))
+    order_d_input = (order['discount_input'] or '').strip() or (str(int(order_d)) if order_d > 0 else '')
+
     return jsonify({
         'success': True,
         'order': {
             'id': order['id'],
             'customer_info': order['customer_info'],
             'order_date': order['order_date'],
-            'discount': max(0.0, float(order['discount'] or 0)),
+            'discount': order_d,
+            'discount_input': order_d_input,
             'items': [{
                 'id': it['id'],
                 'item_name': it['item_name'],
                 'price': float(it['price']),
                 'quantity': int(it['quantity']),
-                'discount': max(0.0, float(it['discount'] or 0))
+                'discount': max(0.0, float(it['discount'] or 0)),
+                'discount_input': (it['discount_input'] or '').strip() or (
+                    str(int(float(it['discount']))) if float(it['discount'] or 0) > 0 else ''
+                )
             } for it in items]
         }
     })
+
+
+def _resolve_discount(raw_val, base_amount):
+    """
+    Parse a discount expression:
+    - '10%' or '10.5%' -> percent of base_amount
+    - '10000' or '10.000' or 10000 -> direct VNĐ amount
+    Returns (resolved_vnd_amount, normalized_input_str).
+    Raises ValueError if invalid or negative.
+    """
+    if raw_val is None or raw_val == '':
+        return 0.0, ''
+
+    if isinstance(raw_val, (int, float)):
+        amt = float(raw_val)
+        if amt < 0:
+            raise ValueError('negative')
+        amt = round(amt)
+        return amt, (str(int(amt)) if amt > 0 else '')
+
+    s = str(raw_val).strip()
+    if not s:
+        return 0.0, ''
+
+    if s.endswith('%'):
+        num_str = s[:-1].strip().replace(',', '.')
+        pct = float(num_str)
+        if pct < 0 or pct > 100:
+            raise ValueError('percent_range')
+        amt = round(base_amount * pct / 100.0)
+        norm = f"{pct:g}%" if pct > 0 else ''
+        return amt, norm
+
+    # Direct VNĐ amount (strip optional currency suffix and thousand separators)
+    cleaned = s.lower().replace('đ', '').replace('d', '').replace('.', '').replace(',', '').replace(' ', '')
+    if not cleaned:
+        return 0.0, ''
+    amt = float(cleaned)
+    if amt < 0:
+        raise ValueError('negative')
+    amt = round(amt)
+    return amt, (str(int(amt)) if amt > 0 else '')
 
 
 def _parse_order_payload(data, date_error_msg):
@@ -312,14 +377,8 @@ def _parse_order_payload(data, date_error_msg):
     if not items or not isinstance(items, list) or len(items) == 0:
         return None, (jsonify({'success': False, 'message': 'Hóa đơn phải có ít nhất 1 món hàng'}), 400)
 
-    try:
-        order_discount = float(data.get('discount', 0) or 0)
-        if order_discount < 0:
-            raise ValueError()
-    except (ValueError, TypeError):
-        return None, (jsonify({'success': False, 'message': 'Giảm giá hóa đơn không hợp lệ'}), 400)
-
     valid_items = []
+    items_total = 0.0
     for idx, item in enumerate(items):
         item_name = (item.get('item_name') or '').strip()
         if not item_name:
@@ -338,19 +397,26 @@ def _parse_order_payload(data, date_error_msg):
         except (ValueError, TypeError):
             quantity = 1
 
+        raw_item_disc = item.get('discount_input') if item.get('discount_input') not in (None, '') else item.get('discount', 0)
         try:
-            item_discount = float(item.get('discount', 0) or 0)
-            if item_discount < 0:
-                raise ValueError()
-        except (ValueError, TypeError):
-            return None, (jsonify({'success': False, 'message': f'Dòng {idx+1}: Giảm giá món không hợp lệ'}), 400)
+            item_discount, item_discount_input = _resolve_discount(raw_item_disc, price * quantity)
+        except ValueError:
+            return None, (jsonify({'success': False, 'message': f'Dòng {idx+1}: Giảm giá món không hợp lệ (VD: 10% hoặc 10000)'}), 400)
 
-        valid_items.append((item_name, price, quantity, item_discount))
+        items_total += max(0.0, price * quantity - item_discount)
+        valid_items.append((item_name, price, quantity, item_discount, item_discount_input))
+
+    raw_order_disc = data.get('discount_input') if data.get('discount_input') not in (None, '') else data.get('discount', 0)
+    try:
+        order_discount, order_discount_input = _resolve_discount(raw_order_disc, items_total)
+    except ValueError:
+        return None, (jsonify({'success': False, 'message': 'Giảm giá hóa đơn không hợp lệ (VD: 10% hoặc 10000)'}), 400)
 
     return {
         'customer_info': customer_info,
         'order_date': order_date,
         'discount': order_discount,
+        'discount_input': order_discount_input,
         'items': valid_items
     }, None
 
@@ -367,16 +433,16 @@ def api_create_order():
     with conn:
         cursor = conn.cursor()
         cursor.execute("""
-            INSERT INTO orders (customer_info, order_date, discount)
-            VALUES (?, ?, ?)
-        """, (parsed['customer_info'], parsed['order_date'], parsed['discount']))
+            INSERT INTO orders (customer_info, order_date, discount, discount_input)
+            VALUES (?, ?, ?, ?)
+        """, (parsed['customer_info'], parsed['order_date'], parsed['discount'], parsed['discount_input']))
         order_id = cursor.lastrowid
 
-        for item_name, price, quantity, item_discount in parsed['items']:
+        for item_name, price, quantity, item_discount, item_discount_input in parsed['items']:
             cursor.execute("""
-                INSERT INTO order_items (order_id, item_name, price, quantity, discount)
-                VALUES (?, ?, ?, ?, ?)
-            """, (order_id, item_name, price, quantity, item_discount))
+                INSERT INTO order_items (order_id, item_name, price, quantity, discount, discount_input)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (order_id, item_name, price, quantity, item_discount, item_discount_input))
 
     conn.close()
     return jsonify({'success': True, 'message': 'Tạo đơn hàng thành công!', 'order_id': order_id})
@@ -402,17 +468,17 @@ def api_update_order(order_id):
         # Update order header
         cursor.execute("""
             UPDATE orders
-            SET customer_info = ?, order_date = ?, discount = ?
+            SET customer_info = ?, order_date = ?, discount = ?, discount_input = ?
             WHERE id = ?
-        """, (parsed['customer_info'], parsed['order_date'], parsed['discount'], order_id))
+        """, (parsed['customer_info'], parsed['order_date'], parsed['discount'], parsed['discount_input'], order_id))
 
         # Clear existing items and re-insert
         cursor.execute("DELETE FROM order_items WHERE order_id = ?", (order_id,))
-        for item_name, price, quantity, item_discount in parsed['items']:
+        for item_name, price, quantity, item_discount, item_discount_input in parsed['items']:
             cursor.execute("""
-                INSERT INTO order_items (order_id, item_name, price, quantity, discount)
-                VALUES (?, ?, ?, ?, ?)
-            """, (order_id, item_name, price, quantity, item_discount))
+                INSERT INTO order_items (order_id, item_name, price, quantity, discount, discount_input)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (order_id, item_name, price, quantity, item_discount, item_discount_input))
 
     conn.close()
     return jsonify({'success': True, 'message': 'Cập nhật đơn hàng thành công!'})

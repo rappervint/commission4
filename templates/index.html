@@ -34,7 +34,10 @@
             font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #0b0f19;
             -webkit-tap-highlight-color: transparent;
-            touch-action: manipulation;
+            touch-action: pan-y manipulation;
+            overflow-x: hidden;
+            overscroll-behavior-x: none;
+            max-width: 100%;
         }
         /* Custom scrollbar */
         ::-webkit-scrollbar {
@@ -71,15 +74,19 @@
         }
         /* Swipe card smooth snap */
         .swipe-card-content {
-            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
             will-change: transform;
+            touch-action: pan-y;
         }
         .swipe-card-content.dragging {
             transition: none;
         }
+        #cycleSwitcherCard {
+            touch-action: pan-y;
+        }
     </style>
 </head>
-<body class="min-h-screen text-slate-100 pb-24 sm:pb-16 selection:bg-emerald-500 selection:text-white">
+<body class="min-h-screen overflow-x-hidden text-slate-100 pb-24 sm:pb-16 selection:bg-emerald-500 selection:text-white">
 
     <!-- Top Navigation Bar -->
     <nav class="sticky top-0 z-30 bg-slate-900/85 backdrop-blur-md border-b border-slate-800">
@@ -112,49 +119,46 @@
     </nav>
 
     <!-- Main Container -->
-    <main class="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-4 sm:mt-6 space-y-4 sm:space-y-6">
+    <main class="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 mt-4 sm:mt-6 space-y-4 sm:space-y-6 overflow-x-hidden">
 
         <!-- Cycle Switcher Bar (Swipeable left/right on mobile) -->
-        <div id="cycleSwitcherCard" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl flex flex-col md:flex-row items-center justify-between gap-3 sm:gap-4 select-none">
-            <div class="flex items-center justify-between w-full md:w-auto gap-2">
-                <!-- Prev Cycle Button -->
-                <button id="btnPrevCycle" onclick="changeCycle('prev')" class="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 rounded-xl text-xs sm:text-sm font-medium transition">
-                    <i class="fa-solid fa-chevron-left text-xs"></i>
-                    <span class="hidden xs:inline sm:inline">Kỳ trước</span>
-                </button>
-
-                <!-- Cycle Title & Date Span -->
-                <div class="text-center px-1 sm:px-2 flex-1 md:flex-initial">
-                    <div class="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+        <div id="cycleSwitcherCard" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-xl flex flex-col md:flex-row items-center justify-between gap-3.5 sm:gap-4 select-none">
+            <div class="w-full md:w-auto space-y-2.5 md:space-y-0 md:flex md:items-center md:gap-3">
+                <!-- Cycle Title & Date Span (Top on mobile for maximum readability) -->
+                <div class="text-center md:order-2 px-1 sm:px-2">
+                    <div class="flex items-center justify-center gap-2 flex-wrap">
                         <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                             Chu kỳ chốt sổ
                         </span>
-                        <h2 id="cycleLabel" class="text-sm sm:text-lg font-bold text-white tracking-wide">
+                        <h2 id="cycleLabel" class="text-lg sm:text-xl font-extrabold text-white tracking-wide">
                             {{ cycle.cycle_label }}
                         </h2>
                     </div>
-                    <p id="cycleDetail" class="text-[11px] sm:text-xs text-slate-400 mt-0.5 font-medium">
+                    <p id="cycleDetail" class="text-xs sm:text-sm text-slate-300 mt-0.5 font-medium">
                         {{ cycle.cycle_detail }}
-                    </p>
-                    <p class="md:hidden text-[10px] text-slate-500 mt-0.5">
-                        <i class="fa-solid fa-arrows-left-right mr-1"></i>Vuốt trái/phải để đổi kỳ
                     </p>
                 </div>
 
-                <!-- Next Cycle Button -->
-                <button id="btnNextCycle" onclick="changeCycle('next')" class="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 rounded-xl text-xs sm:text-sm font-medium transition">
-                    <span class="hidden xs:inline sm:inline">Kỳ sau</span>
-                    <i class="fa-solid fa-chevron-right text-xs"></i>
-                </button>
+                <!-- Prev / Next Cycle Buttons (Big thumb-friendly buttons on mobile) -->
+                <div class="grid grid-cols-2 gap-2.5 md:contents">
+                    <button id="btnPrevCycle" onclick="changeCycle('prev')" class="md:order-1 inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 rounded-xl text-sm font-semibold transition">
+                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                        <span>Kỳ trước</span>
+                    </button>
+                    <button id="btnNextCycle" onclick="changeCycle('next')" class="md:order-3 inline-flex items-center justify-center gap-2 min-h-[46px] px-4 py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 rounded-xl text-sm font-semibold transition">
+                        <span>Kỳ sau</span>
+                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
             </div>
 
             <!-- Action shortcuts -->
-            <div class="grid grid-cols-2 sm:flex items-center gap-2 w-full md:w-auto justify-end">
-                <button onclick="goToCurrentCycle()" class="min-h-[42px] px-3 py-2 bg-slate-800/80 hover:bg-slate-700/80 active:scale-95 text-emerald-400 text-xs font-semibold rounded-xl border border-slate-700/60 transition flex items-center justify-center gap-1.5">
+            <div class="grid grid-cols-2 sm:flex items-center gap-2.5 w-full md:w-auto justify-end">
+                <button onclick="goToCurrentCycle()" class="min-h-[46px] px-3.5 py-2.5 bg-slate-800/80 hover:bg-slate-700/80 active:scale-95 text-emerald-400 text-sm font-semibold rounded-xl border border-slate-700/60 transition flex items-center justify-center gap-2">
                     <i class="fa-solid fa-rotate-right text-xs"></i>
                     <span>Kỳ hiện tại</span>
                 </button>
-                <button onclick="exportZaloImage()" id="btnCaptureZalo" class="min-h-[42px] px-3.5 py-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-95 text-white text-xs sm:text-sm font-bold rounded-xl shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2">
+                <button onclick="exportZaloImage()" id="btnCaptureZalo" class="min-h-[46px] px-4 py-2.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-95 text-white text-sm font-bold rounded-xl shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2">
                     <i class="fa-solid fa-camera"></i>
                     <span>Chụp gửi Zalo</span>
                 </button>
@@ -162,51 +166,51 @@
         </div>
 
         <!-- KPI Summary Cards (2-col compact on mobile, 4-col on desktop) -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <!-- Commission 4% (Hero Card - full width on mobile top for instant visibility) -->
             <div class="col-span-2 lg:col-span-1 lg:order-2 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 relative overflow-hidden group shadow-lg shadow-emerald-500/5">
                 <div class="absolute -right-4 -bottom-4 w-24 h-24 bg-emerald-500/20 rounded-full blur-xl group-hover:bg-emerald-500/30 transition"></div>
                 <div class="flex items-center justify-between">
-                    <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                        <i class="fa-solid fa-star text-[10px]"></i> Hoa Hồng Thực Nhận
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                        <i class="fa-solid fa-star text-xs"></i> Hoa Hồng Thực Nhận
                     </span>
-                    <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs sm:text-sm font-bold">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm font-bold">
                         4%
                     </div>
                 </div>
-                <div class="mt-2 sm:mt-3">
-                    <div id="statTotalCommission" class="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">0 đ</div>
-                    <span class="text-[11px] text-emerald-300/80">Cố định 4% doanh thu sau giảm giá</span>
+                <div class="mt-2.5 sm:mt-3">
+                    <div id="statTotalCommission" class="text-3xl font-black text-emerald-400 tracking-tight">0 đ</div>
+                    <span class="text-xs text-emerald-300/80">Cố định 4% doanh thu sau giảm giá</span>
                 </div>
             </div>
 
             <!-- Total Revenue -->
-            <div class="lg:order-1 bg-slate-900/80 border border-slate-800/90 rounded-2xl p-3.5 sm:p-5 relative overflow-hidden group">
+            <div class="lg:order-1 bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 sm:p-5 relative overflow-hidden group">
                 <div class="absolute -right-4 -bottom-4 w-24 h-24 bg-blue-500/10 rounded-full blur-xl group-hover:bg-blue-500/20 transition"></div>
                 <div class="flex items-center justify-between">
-                    <span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Doanh Thu</span>
-                    <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center text-xs sm:text-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Doanh Thu</span>
+                    <div class="w-8 h-8 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center text-sm">
                         <i class="fa-solid fa-coins"></i>
                     </div>
                 </div>
-                <div class="mt-2 sm:mt-3">
-                    <div id="statTotalRevenue" class="text-lg sm:text-3xl font-extrabold text-white tracking-tight truncate">0 đ</div>
-                    <span class="text-[10px] sm:text-[11px] text-slate-400">Sau giảm giá</span>
+                <div class="mt-2.5 sm:mt-3">
+                    <div id="statTotalRevenue" class="text-xl sm:text-3xl font-extrabold text-white tracking-tight truncate">0 đ</div>
+                    <span class="text-xs text-slate-400">Sau giảm giá</span>
                 </div>
             </div>
 
             <!-- Total Orders -->
-            <div class="lg:order-3 bg-slate-900/80 border border-slate-800/90 rounded-2xl p-3.5 sm:p-5 relative overflow-hidden group">
+            <div class="lg:order-3 bg-slate-900/80 border border-slate-800/90 rounded-2xl p-4 sm:p-5 relative overflow-hidden group">
                 <div class="absolute -right-4 -bottom-4 w-24 h-24 bg-purple-500/10 rounded-full blur-xl group-hover:bg-purple-500/20 transition"></div>
                 <div class="flex items-center justify-between">
-                    <span class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Số Hóa Đơn</span>
-                    <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center text-xs sm:text-sm">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Số Hóa Đơn</span>
+                    <div class="w-8 h-8 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center text-sm">
                         <i class="fa-solid fa-receipt"></i>
                     </div>
                 </div>
-                <div class="mt-2 sm:mt-3">
-                    <div id="statTotalOrders" class="text-lg sm:text-3xl font-extrabold text-white tracking-tight">0</div>
-                    <span class="text-[10px] sm:text-[11px] text-slate-400">Đơn trong chu kỳ</span>
+                <div class="mt-2.5 sm:mt-3">
+                    <div id="statTotalOrders" class="text-xl sm:text-3xl font-extrabold text-white tracking-tight">0</div>
+                    <span class="text-xs text-slate-400">Đơn trong chu kỳ</span>
                 </div>
             </div>
 
@@ -249,30 +253,30 @@
             <!-- Toolbar: Search & CSV Export (Hidden when exporting Zalo image) -->
             <div class="no-export flex items-center gap-2 mb-4 pb-1">
                 <div class="relative flex-1">
-                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
-                        <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass text-sm"></i>
                     </span>
                     <input type="text" id="searchOrderInput" oninput="filterOrders()" placeholder="Tìm biển số xe, tên khách, món..."
-                           class="w-full min-h-[42px] bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-9 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
-                    <button type="button" onclick="clearSearch()" id="btnClearSearch" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-white">
-                        <i class="fa-solid fa-xmark text-sm"></i>
+                           class="w-full min-h-[46px] bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-10 py-2.5 text-base sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition">
+                    <button type="button" onclick="clearSearch()" id="btnClearSearch" class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-white">
+                        <i class="fa-solid fa-xmark text-base"></i>
                     </button>
                 </div>
-                <button onclick="exportCSV()" title="Xuất CSV (Excel)" class="min-h-[42px] shrink-0 inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition border border-slate-700/60">
-                    <i class="fa-solid fa-file-csv text-emerald-400 text-sm"></i>
+                <button onclick="exportCSV()" title="Xuất CSV (Excel)" class="min-h-[46px] shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 hover:text-white rounded-xl text-sm font-semibold transition border border-slate-700/60">
+                    <i class="fa-solid fa-file-csv text-emerald-400 text-base"></i>
                     <span class="hidden sm:inline">Xuất CSV (Excel)</span>
                     <span class="sm:hidden">CSV</span>
                 </button>
             </div>
 
-            <!-- Mobile Swipe Hint -->
-            <div class="no-export md:hidden flex items-center justify-between text-[11px] text-slate-500 mb-2.5 px-1">
-                <span><i class="fa-regular fa-hand-pointer mr-1 text-emerald-500/80"></i>Chạm để sửa hoặc vuốt trái để Sửa/Xóa</span>
-                <span id="mobileOrdersCountBadge" class="font-mono text-slate-400"></span>
+            <!-- Mobile Orders Header -->
+            <div class="no-export md:hidden flex items-center justify-between text-xs text-slate-400 mb-3 px-1">
+                <span><i class="fa-solid fa-list-ul mr-1.5 text-emerald-400"></i>Danh sách hóa đơn</span>
+                <span id="mobileOrdersCountBadge" class="font-mono font-semibold text-slate-300"></span>
             </div>
 
-            <!-- MOBILE ORDERS CARDS (Touch & Swipe-to-action, hidden on md+ and during Zalo export) -->
-            <div id="mobileOrdersList" class="md:hidden mobile-only-cards space-y-2.5">
+            <!-- MOBILE ORDERS CARDS (Touch-friendly with clear buttons + swipe-left support) -->
+            <div id="mobileOrdersList" class="md:hidden mobile-only-cards space-y-3">
                 <!-- Populated via JS -->
             </div>
 
@@ -356,72 +360,79 @@
                 <!-- Scrollable Body -->
                 <div class="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4 sm:space-y-5">
                     <!-- Customer info & Date inputs -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                         <div>
-                            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1.5">
+                            <label class="block text-xs font-bold uppercase text-slate-300 mb-1.5">
                                 Biển số xe / Tên Khách <span class="text-rose-400">*</span>
                             </label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                                    <i class="fa-solid fa-car text-xs"></i>
+                                    <i class="fa-solid fa-car text-sm"></i>
                                 </span>
                                 <input type="text" id="customerInfo" required placeholder="VD: 51H-888.88 (Anh Nam)"
-                                       class="w-full min-h-[44px] bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                                       class="w-full min-h-[48px] bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold uppercase text-slate-400 mb-1.5">
+                            <label class="block text-xs font-bold uppercase text-slate-300 mb-1.5">
                                 Ngày Hóa Đơn <span class="text-rose-400">*</span>
                             </label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                                    <i class="fa-regular fa-calendar text-xs"></i>
+                                    <i class="fa-regular fa-calendar text-sm"></i>
                                 </span>
                                 <input type="date" id="orderDate" required value="{{ today }}"
-                                       class="w-full min-h-[44px] bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
+                                       class="w-full min-h-[48px] bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-3 py-2.5 text-base sm:text-sm text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition">
                             </div>
                         </div>
                     </div>
 
                     <!-- Dynamic Item Rows Section -->
                     <div>
-                        <div class="flex items-center justify-between mb-2">
-                            <label class="text-xs font-semibold uppercase text-slate-400">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <label class="text-xs font-bold uppercase text-slate-300">
                                 Danh Sách Món / Dịch Vụ <span class="text-rose-400">*</span>
                             </label>
-                            <button type="button" onclick="addItemRow()" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-95 text-xs text-emerald-400 font-bold flex items-center gap-1.5 transition">
+                            <button type="button" onclick="addItemRow()" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-95 text-xs sm:text-sm text-emerald-400 font-bold flex items-center gap-1.5 transition">
                                 <i class="fa-solid fa-plus-circle"></i>
                                 <span>Thêm món</span>
                             </button>
                         </div>
 
-                        <div id="itemsContainer" class="space-y-3">
+                        <div id="itemsContainer" class="space-y-3.5">
                             <!-- Dynamic rows injected here -->
                         </div>
                     </div>
 
                     <!-- Order-level Discount -->
-                    <div class="bg-slate-950/90 p-3.5 rounded-2xl border border-amber-500/25 space-y-2">
-                        <div class="flex items-center justify-between">
+                    <div class="bg-slate-950/90 p-4 rounded-2xl border border-amber-500/25 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
                             <label for="orderDiscount" class="text-xs font-bold uppercase text-amber-400 flex items-center gap-1.5">
                                 <i class="fa-solid fa-tags text-xs"></i>
-                                Giảm giá tổng hóa đơn (×1.000đ)
+                                Giảm giá tổng hóa đơn (% hoặc VNĐ)
                             </label>
-                            <div id="orderDiscountBadge" class="font-mono font-bold text-xs text-amber-300 bg-amber-950/70 px-2.5 py-0.5 rounded-lg border border-amber-500/30">
+                            <div id="orderDiscountBadge" class="font-mono font-bold text-xs text-amber-300 bg-amber-950/70 px-2.5 py-1 rounded-lg border border-amber-500/30 shrink-0">
                                 0 đ
                             </div>
                         </div>
                         <div class="relative flex items-center gap-2">
                             <div class="relative flex-1">
-                                <input type="number" id="orderDiscount" placeholder="VD: 50 (giảm 50.000đ)" min="0" step="any" inputmode="decimal"
+                                <input type="text" id="orderDiscount" placeholder="VD: 10% hoặc 10000" inputmode="text"
                                        oninput="updateOrderDiscountPreview()"
-                                       class="w-full min-h-[44px] bg-slate-900 border border-slate-800 rounded-xl pl-3 pr-14 py-2 text-sm text-white text-right font-mono font-bold focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition">
-                                <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-amber-400 font-bold pointer-events-none bg-slate-800/80 px-1.5 py-0.5 rounded">.000đ</span>
+                                       class="w-full min-h-[48px] bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-amber-200 text-right font-mono font-bold placeholder-slate-600 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 transition">
                             </div>
-                            <button type="button" onclick="clearOrderDiscount()" class="min-h-[44px] px-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-slate-400 hover:text-white border border-slate-800 text-xs font-semibold transition">
+                            <button type="button" onclick="clearOrderDiscount()" class="min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-slate-300 hover:text-white border border-slate-800 text-sm font-semibold transition">
                                 Xóa
                             </button>
+                        </div>
+                        <!-- Quick-tap discount chips for mobile -->
+                        <div class="flex flex-wrap gap-1.5 pt-0.5">
+                            <button type="button" onclick="setOrderDiscountQuick('5%')" class="min-h-[34px] px-3 rounded-lg bg-slate-900 hover:bg-amber-500/20 active:scale-95 border border-slate-800 text-xs font-mono font-bold text-amber-300 transition">5%</button>
+                            <button type="button" onclick="setOrderDiscountQuick('10%')" class="min-h-[34px] px-3 rounded-lg bg-slate-900 hover:bg-amber-500/20 active:scale-95 border border-slate-800 text-xs font-mono font-bold text-amber-300 transition">10%</button>
+                            <button type="button" onclick="setOrderDiscountQuick('15%')" class="min-h-[34px] px-3 rounded-lg bg-slate-900 hover:bg-amber-500/20 active:scale-95 border border-slate-800 text-xs font-mono font-bold text-amber-300 transition">15%</button>
+                            <button type="button" onclick="setOrderDiscountQuick('10000')" class="min-h-[34px] px-3 rounded-lg bg-slate-900 hover:bg-amber-500/20 active:scale-95 border border-slate-800 text-xs font-mono font-bold text-slate-300 transition">10.000</button>
+                            <button type="button" onclick="setOrderDiscountQuick('50000')" class="min-h-[34px] px-3 rounded-lg bg-slate-900 hover:bg-amber-500/20 active:scale-95 border border-slate-800 text-xs font-mono font-bold text-slate-300 transition">50.000</button>
                         </div>
                     </div>
                 </div>
@@ -565,6 +576,15 @@
             renderMobileOrders(orders);
         }
 
+        function formatDiscountLabel(discountAmount, discountInput) {
+            if (!discountAmount || discountAmount <= 0) return '';
+            const inp = (discountInput || '').trim();
+            if (inp.endsWith('%')) {
+                return `-${escapeHtml(inp)} (-${formatVND(discountAmount)})`;
+            }
+            return `-${formatVND(discountAmount)}`;
+        }
+
         function renderOrdersTable(orders) {
             const tbody = document.getElementById('ordersTableBody');
 
@@ -586,8 +606,9 @@
             let html = '';
             orders.forEach((order, index) => {
                 const itemsHtml = order.items.map(it => {
-                    const discBadge = it.discount > 0
-                        ? `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-mono">-${formatVND(it.discount)}</span>`
+                    const discLabel = formatDiscountLabel(it.discount, it.discount_input);
+                    const discBadge = discLabel
+                        ? `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-mono">${discLabel}</span>`
                         : '';
                     return `
                         <div class="flex items-center justify-between text-xs text-slate-300 py-0.5 gap-2">
@@ -597,10 +618,11 @@
                     `;
                 }).join('');
 
-                const orderDiscHtml = order.discount > 0
+                const orderDiscLabel = formatDiscountLabel(order.discount, order.discount_input);
+                const orderDiscHtml = orderDiscLabel
                     ? `<div class="flex items-center justify-between text-[11px] text-amber-400 pt-1 mt-1 border-t border-slate-800/80">
                            <span><i class="fa-solid fa-tag mr-1"></i>Giảm giá hóa đơn:</span>
-                           <span class="font-mono font-semibold">-${formatVND(order.discount)}</span>
+                           <span class="font-mono font-semibold">${orderDiscLabel}</span>
                        </div>`
                     : '';
 
@@ -650,8 +672,8 @@
                 container.innerHTML = `
                     <div class="py-10 text-center text-slate-500 bg-slate-950/50 rounded-2xl border border-slate-800/80">
                         <i class="fa-regular fa-folder-open text-3xl mb-2 block text-slate-600"></i>
-                        <p class="font-medium text-slate-400 text-sm">Chưa có hóa đơn nào trong chu kỳ</p>
-                        <button onclick="openOrderModal()" class="mt-3 inline-flex items-center gap-1.5 text-xs text-emerald-400 font-bold px-4 py-2 bg-emerald-500/10 rounded-xl border border-emerald-500/20">
+                        <p class="font-medium text-slate-300 text-base">Chưa có hóa đơn nào trong chu kỳ</p>
+                        <button onclick="openOrderModal()" class="mt-3 inline-flex items-center gap-1.5 text-sm text-emerald-400 font-bold px-5 py-3 bg-emerald-500/10 rounded-xl border border-emerald-500/20">
                             <i class="fa-solid fa-plus"></i> Thêm đơn đầu tiên
                         </button>
                     </div>
@@ -662,59 +684,73 @@
             let html = '';
             orders.forEach((order, index) => {
                 const itemsHtml = order.items.map(it => {
-                    const discBadge = it.discount > 0
-                        ? `<span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-mono">-${formatVND(it.discount)}</span>`
+                    const discLabel = formatDiscountLabel(it.discount, it.discount_input);
+                    const discBadge = discLabel
+                        ? `<span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-xs font-mono">${discLabel}</span>`
                         : '';
                     return `
-                        <div class="flex items-center justify-between text-xs py-0.5 gap-2">
-                            <span class="text-slate-300 truncate">• ${escapeHtml(it.item_name)} <span class="text-slate-500">(x${it.quantity})</span>${discBadge}</span>
-                            <span class="font-mono text-slate-300 shrink-0">${formatVND(it.subtotal)}</span>
+                        <div class="flex items-start justify-between text-sm py-1 gap-2">
+                            <span class="text-slate-200 leading-snug">• ${escapeHtml(it.item_name)} <span class="text-slate-400 font-medium">(x${it.quantity})</span>${discBadge}</span>
+                            <span class="font-mono text-slate-200 font-semibold shrink-0">${formatVND(it.subtotal)}</span>
                         </div>
                     `;
                 }).join('');
 
-                const orderDiscHtml = order.discount > 0
-                    ? `<div class="flex items-center justify-between text-[11px] text-amber-400 pt-1 mt-1 border-t border-slate-800/80">
+                const orderDiscLabel = formatDiscountLabel(order.discount, order.discount_input);
+                const orderDiscHtml = orderDiscLabel
+                    ? `<div class="flex items-center justify-between text-xs text-amber-400 pt-1.5 mt-1.5 border-t border-slate-800/80">
                            <span><i class="fa-solid fa-tag mr-1"></i>Giảm giá hóa đơn</span>
-                           <span class="font-mono font-semibold">-${formatVND(order.discount)}</span>
+                           <span class="font-mono font-bold">${orderDiscLabel}</span>
                        </div>`
                     : '';
 
                 html += `
-                    <div class="swipe-item relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950" data-order-id="${order.id}">
+                    <div class="swipe-item relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-md" data-order-id="${order.id}">
                         <!-- Revealed Actions Underneath (Right) -->
-                        <div class="absolute inset-y-0 right-0 flex items-stretch w-[136px] z-0">
-                            <button type="button" onclick="editOrder(${order.id})" class="flex-1 bg-sky-600 active:bg-sky-500 text-white flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
-                                <i class="fa-solid fa-pen-to-square text-sm"></i>
+                        <div class="absolute inset-y-0 right-0 flex items-stretch w-[144px] z-0">
+                            <button type="button" onclick="editOrder(${order.id})" class="flex-1 bg-sky-600 active:bg-sky-500 text-white flex flex-col items-center justify-center gap-1 text-xs font-bold">
+                                <i class="fa-solid fa-pen-to-square text-base"></i>
                                 <span>Sửa</span>
                             </button>
-                            <button type="button" onclick="confirmDeleteOrder(${order.id})" class="flex-1 bg-rose-600 active:bg-rose-500 text-white flex flex-col items-center justify-center gap-1 text-[11px] font-bold">
-                                <i class="fa-solid fa-trash-can text-sm"></i>
+                            <button type="button" onclick="confirmDeleteOrder(${order.id})" class="flex-1 bg-rose-600 active:bg-rose-500 text-white flex flex-col items-center justify-center gap-1 text-xs font-bold">
+                                <i class="fa-solid fa-trash-can text-base"></i>
                                 <span>Xóa</span>
                             </button>
                         </div>
 
                         <!-- Foreground Card -->
-                        <div class="swipe-card-content relative z-10 bg-slate-950 p-3.5 space-y-2.5" onclick="handleCardTap(event, ${order.id})">
-                            <div class="flex items-start justify-between gap-2">
+                        <div class="swipe-card-content relative z-10 bg-slate-950 p-4 space-y-3">
+                            <div class="flex items-start justify-between gap-2.5">
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-2">
-                                        <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">#${index + 1}</span>
-                                        <span class="font-bold text-white text-sm truncate">${escapeHtml(order.customer_info)}</span>
+                                        <span class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-semibold">#${index + 1}</span>
+                                        <span class="font-bold text-white text-base truncate">${escapeHtml(order.customer_info)}</span>
                                     </div>
-                                    <div class="text-[11px] text-slate-400 font-mono mt-0.5">
+                                    <div class="text-xs text-slate-400 font-mono mt-1">
                                         ${order.date_display} • #ORD-${order.id}
                                     </div>
                                 </div>
                                 <div class="text-right shrink-0">
-                                    <div class="text-sm font-black text-emerald-400">${formatVND(order.commission_4pct)}</div>
-                                    <div class="text-[11px] text-slate-300 font-semibold">${formatVND(order.total_amount)}</div>
+                                    <div class="text-base font-black text-emerald-400">${formatVND(order.commission_4pct)}</div>
+                                    <div class="text-xs text-slate-300 font-semibold mt-0.5">${formatVND(order.total_amount)}</div>
                                 </div>
                             </div>
 
-                            <div class="bg-slate-900/70 rounded-xl px-2.5 py-2 space-y-0.5 border border-slate-800/60">
+                            <div class="bg-slate-900/75 rounded-xl px-3 py-2.5 space-y-1 border border-slate-800/70">
                                 ${itemsHtml}
                                 ${orderDiscHtml}
+                            </div>
+
+                            <!-- Clear 1-tap action bar (no guessing required!) -->
+                            <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+                                <button type="button" onclick="editOrder(${order.id})" class="min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 border border-slate-800 text-sky-400 text-sm font-semibold flex items-center justify-center gap-2 transition">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    <span>Sửa đơn</span>
+                                </button>
+                                <button type="button" onclick="confirmDeleteOrder(${order.id})" class="min-h-[42px] rounded-xl bg-slate-900 hover:bg-rose-500/15 active:scale-95 border border-slate-800 text-rose-400 text-sm font-semibold flex items-center justify-center gap-2 transition">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                    <span>Xóa</span>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -754,7 +790,7 @@
         }
 
         function attachSwipeHandlers() {
-            const maxSwipe = 136;
+            const maxSwipe = 144;
             document.querySelectorAll('.swipe-card-content').forEach(card => {
                 let startX = 0;
                 let startY = 0;
@@ -776,7 +812,7 @@
                     const dy = e.touches[0].clientY - startY;
 
                     if (isHorizontal === null) {
-                        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+                        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
                             isHorizontal = Math.abs(dx) > Math.abs(dy);
                             if (isHorizontal) {
                                 closeAllSwipedCards(card);
@@ -798,10 +834,8 @@
 
                     const dx = e.changedTouches[0].clientX - startX;
                     const finalPos = currentX + dx;
-                    card.dataset.justSwiped = 'true';
-                    setTimeout(() => { card.dataset.justSwiped = 'false'; }, 120);
 
-                    if (finalPos < -55) {
+                    if (finalPos < -36) {
                         card.style.transform = `translateX(-${maxSwipe}px)`;
                         card.dataset.swiped = 'true';
                         activeSwipedCard = card;
@@ -983,12 +1017,53 @@
             if (row) updateRowPreview(row);
         }
 
+        /**
+         * Parse discount input:
+         * - '10%' or '10.5%' -> percentage of baseAmount
+         * - '10000' or '10.000' -> direct VNĐ amount
+         */
+        function parseDiscountInput(rawStr, baseAmount) {
+            const s = (rawStr || '').toString().trim();
+            if (!s) return { amount: 0, isPercent: false, pct: 0, valid: true };
+
+            if (s.endsWith('%')) {
+                const numStr = s.slice(0, -1).trim().replace(',', '.');
+                const pct = parseFloat(numStr);
+                if (isNaN(pct) || pct < 0 || pct > 100) {
+                    return { amount: 0, isPercent: true, pct: 0, valid: false };
+                }
+                return {
+                    amount: Math.round((baseAmount || 0) * pct / 100),
+                    isPercent: true,
+                    pct: pct,
+                    valid: true
+                };
+            }
+
+            const cleaned = s.toLowerCase().replace(/đ|d|\.|,|\s/g, '');
+            if (!cleaned) return { amount: 0, isPercent: false, pct: 0, valid: true };
+            const amt = parseFloat(cleaned);
+            if (isNaN(amt) || amt < 0) {
+                return { amount: 0, isPercent: false, pct: 0, valid: false };
+            }
+            return { amount: Math.round(amt), isPercent: false, pct: 0, valid: true };
+        }
+
+        function formatDiscountBadgeText(parsed) {
+            if (!parsed.valid) return 'Không hợp lệ';
+            if (parsed.amount <= 0) return '0 đ';
+            return parsed.isPercent ? `-${formatVND(parsed.amount)} (${parsed.pct}%)` : `-${formatVND(parsed.amount)}`;
+        }
+
         function updateRowPreview(row) {
             const rawPrice = parseFloat(row.querySelector('.item-price').value) || 0;
             const actualPrice = Math.round(rawPrice * 1000);
             const qty = Math.max(1, parseInt(row.querySelector('.item-qty').value) || 1);
-            const rawDiscount = parseFloat(row.querySelector('.item-discount').value) || 0;
-            const actualDiscount = Math.max(0, Math.round(rawDiscount * 1000));
+            const rawSubtotal = actualPrice * qty;
+
+            const discInputEl = row.querySelector('.item-discount');
+            const parsedDisc = parseDiscountInput(discInputEl.value, rawSubtotal);
+            const actualDiscount = parsedDisc.amount;
 
             const badge = row.querySelector('.price-preview-badge');
             if (badge) {
@@ -998,10 +1073,9 @@
 
             const discBadge = row.querySelector('.item-discount-badge');
             if (discBadge) {
-                discBadge.textContent = actualDiscount > 0 ? `-${formatVND(actualDiscount)}` : '0 đ';
+                discBadge.textContent = formatDiscountBadgeText(parsedDisc);
             }
 
-            const rawSubtotal = actualPrice * qty;
             const itemSubtotal = Math.max(0, rawSubtotal - actualDiscount);
             const itemComm = Math.round(itemSubtotal * 0.04);
 
@@ -1014,11 +1088,19 @@
         }
 
         function updateOrderDiscountPreview() {
-            const raw = parseFloat(document.getElementById('orderDiscount').value) || 0;
-            const actual = Math.max(0, Math.round(raw * 1000));
-            const badge = document.getElementById('orderDiscountBadge');
-            badge.textContent = actual > 0 ? `-${formatVND(actual)}` : '0 đ';
             calcModalTotals();
+        }
+
+        function setOrderDiscountQuick(val) {
+            document.getElementById('orderDiscount').value = val;
+            updateOrderDiscountPreview();
+        }
+
+        function setItemDiscountQuick(btn, val) {
+            const row = btn.closest('.item-row');
+            if (!row) return;
+            row.querySelector('.item-discount').value = val;
+            updateRowPreview(row);
         }
 
         function clearOrderDiscount() {
@@ -1033,16 +1115,17 @@
             return num >= 1000 ? (num / 1000) : num;
         }
 
-        function addItemRow(itemName = '', price = '', quantity = 1, discount = '') {
+        function addItemRow(itemName = '', price = '', quantity = 1, discountInput = '') {
             const container = document.getElementById('itemsContainer');
             const rowId = 'item_row_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
 
             const displayPrice = toThousandDisplay(price);
-            const displayDiscount = toThousandDisplay(discount);
+            const displayDiscount = (discountInput || '').toString().trim();
 
             const initialActualPrice = (parseFloat(displayPrice) || 0) * 1000;
-            const initialActualDiscount = (parseFloat(displayDiscount) || 0) * 1000;
-            const initialSubtotal = Math.max(0, initialActualPrice * (parseInt(quantity) || 1) - initialActualDiscount);
+            const initialRawSubtotal = initialActualPrice * (parseInt(quantity) || 1);
+            const parsedDisc = parseDiscountInput(displayDiscount, initialRawSubtotal);
+            const initialSubtotal = Math.max(0, initialRawSubtotal - parsedDisc.amount);
             const initialComm = Math.round(initialSubtotal * 0.04);
 
             const row = document.createElement('div');
@@ -1052,26 +1135,26 @@
             row.innerHTML = `
                 <div class="flex items-start justify-between gap-2">
                     <div class="flex-1">
-                        <label class="block text-[11px] font-bold uppercase text-slate-400 mb-1">
+                        <label class="block text-xs font-bold uppercase text-slate-300 mb-1.5">
                             Tên món / dịch vụ <span class="text-rose-400">*</span>
                         </label>
                         <input type="text" placeholder="VD: Thay nhớt Motul, Rửa xe..." value="${escapeHtml(itemName)}" required
-                               class="item-name w-full min-h-[42px] bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500">
+                               class="item-name w-full min-h-[48px] bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500">
                     </div>
-                    <div class="pt-5">
+                    <div class="pt-6">
                         <button type="button" onclick="removeItemRow('${rowId}')" title="Xóa món này"
-                                class="w-10 h-[42px] rounded-xl bg-slate-900 hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-400 border border-slate-800 flex items-center justify-center transition">
-                            <i class="fa-solid fa-trash-can text-sm"></i>
+                                class="w-12 h-[48px] rounded-xl bg-slate-900 hover:bg-rose-500/20 active:scale-95 text-slate-400 hover:text-rose-400 border border-slate-800 flex items-center justify-center transition">
+                            <i class="fa-solid fa-trash-can text-base"></i>
                         </button>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-12 gap-2.5 items-end">
+                <div class="grid grid-cols-12 gap-3 items-end">
                     <!-- Đơn giá -->
                     <div class="col-span-7 sm:col-span-5">
-                        <div class="flex items-center justify-between mb-1 gap-1">
-                            <span class="text-[10px] font-bold uppercase text-slate-400">Đơn giá (×1.000đ)</span>
-                            <div class="price-preview-badge inline-flex items-center gap-1 font-mono font-extrabold text-[11px] text-emerald-300 bg-emerald-950/70 px-2 py-0.5 rounded-lg border border-emerald-500/30 transition-all duration-200">
+                        <div class="flex items-center justify-between mb-1.5 gap-1">
+                            <span class="text-[11px] font-bold uppercase text-slate-300">Đơn giá (×1.000đ)</span>
+                            <div class="price-preview-badge inline-flex items-center gap-1 font-mono font-extrabold text-xs text-emerald-300 bg-emerald-950/70 px-2 py-0.5 rounded-lg border border-emerald-500/30 transition-all duration-200">
                                 <span class="price-badge-val">${formatVND(initialActualPrice)}</span>
                             </div>
                         </div>
@@ -1080,43 +1163,47 @@
                                    oninput="updatePricePreview(this)"
                                    onfocus="highlightPriceBadge(this, true)"
                                    onblur="highlightPriceBadge(this, false)"
-                                   class="item-price w-full min-h-[42px] bg-slate-900 border border-slate-800 rounded-xl pl-3 pr-14 py-2 text-sm text-white text-right font-mono font-bold focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all">
-                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-emerald-400 font-bold pointer-events-none bg-slate-800/80 px-1.5 py-0.5 rounded">.000đ</span>
+                                   class="item-price w-full min-h-[48px] bg-slate-900 border border-slate-800 rounded-xl pl-3 pr-14 py-2.5 text-base sm:text-sm text-white text-right font-mono font-bold focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all">
+                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-emerald-400 font-bold pointer-events-none bg-slate-800/80 px-1.5 py-0.5 rounded">.000đ</span>
                         </div>
                     </div>
 
                     <!-- Số lượng (Stepper for easy touch) -->
                     <div class="col-span-5 sm:col-span-3">
-                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1 text-center">
+                        <label class="block text-[11px] font-bold uppercase text-slate-300 mb-1.5 text-center">
                             Số lượng
                         </label>
-                        <div class="flex items-center bg-slate-900 border border-slate-800 rounded-xl overflow-hidden min-h-[42px]">
-                            <button type="button" onclick="changeItemQty(this, -1)" class="w-9 h-[42px] flex items-center justify-center text-slate-300 hover:bg-slate-800 active:bg-slate-700 font-bold text-base">−</button>
+                        <div class="flex items-center bg-slate-900 border border-slate-800 rounded-xl overflow-hidden min-h-[48px]">
+                            <button type="button" onclick="changeItemQty(this, -1)" class="w-11 h-[48px] flex items-center justify-center text-slate-200 hover:bg-slate-800 active:bg-slate-700 font-bold text-lg">−</button>
                             <input type="number" value="${quantity}" min="1" inputmode="numeric" required
                                    oninput="updateRowPreview(this.closest('.item-row'))"
-                                   class="item-qty w-full min-w-0 bg-transparent text-sm text-white text-center font-mono font-bold focus:outline-none">
-                            <button type="button" onclick="changeItemQty(this, 1)" class="w-9 h-[42px] flex items-center justify-center text-emerald-400 hover:bg-slate-800 active:bg-slate-700 font-bold text-base">+</button>
+                                   class="item-qty w-full min-w-0 bg-transparent text-base sm:text-sm text-white text-center font-mono font-bold focus:outline-none">
+                            <button type="button" onclick="changeItemQty(this, 1)" class="w-11 h-[48px] flex items-center justify-center text-emerald-400 hover:bg-slate-800 active:bg-slate-700 font-bold text-lg">+</button>
                         </div>
                     </div>
 
-                    <!-- Giảm giá món -->
-                    <div class="col-span-12 sm:col-span-4">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="text-[10px] font-bold uppercase text-amber-400/90">Giảm giá món (×1.000đ)</span>
-                            <span class="item-discount-badge font-mono text-[10px] text-amber-300 font-bold">${initialActualDiscount > 0 ? '-' + formatVND(initialActualDiscount) : '0 đ'}</span>
+                    <!-- Giảm giá món (% hoặc VNĐ) -->
+                    <div class="col-span-12 sm:col-span-4 space-y-1.5">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[11px] font-bold uppercase text-amber-400">Giảm giá (% hoặc VNĐ)</span>
+                            <span class="item-discount-badge font-mono text-xs text-amber-300 font-bold">${formatDiscountBadgeText(parsedDisc)}</span>
                         </div>
-                        <div class="relative">
-                            <input type="number" placeholder="0" value="${displayDiscount}" min="0" step="any" inputmode="decimal"
-                                   oninput="updateRowPreview(this.closest('.item-row'))"
-                                   class="item-discount w-full min-h-[42px] bg-slate-900 border border-slate-800 rounded-xl pl-3 pr-14 py-2 text-sm text-amber-200 text-right font-mono font-bold focus:outline-none focus:border-amber-500 transition-all">
-                            <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-amber-400 font-bold pointer-events-none bg-slate-800/80 px-1.5 py-0.5 rounded">.000đ</span>
+                        <input type="text" placeholder="VD: 10% hoặc 10000" value="${escapeHtml(displayDiscount)}" inputmode="text"
+                               oninput="updateRowPreview(this.closest('.item-row'))"
+                               class="item-discount w-full min-h-[48px] bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-amber-200 text-right font-mono font-bold placeholder-slate-600 focus:outline-none focus:border-amber-500 transition-all">
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="setItemDiscountQuick(this, '5%')" class="min-h-[32px] px-2.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 active:scale-95 border border-slate-800 text-xs font-mono font-bold text-amber-300">5%</button>
+                            <button type="button" onclick="setItemDiscountQuick(this, '10%')" class="min-h-[32px] px-2.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 active:scale-95 border border-slate-800 text-xs font-mono font-bold text-amber-300">10%</button>
+                            <button type="button" onclick="setItemDiscountQuick(this, '10000')" class="min-h-[32px] px-2.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 active:scale-95 border border-slate-800 text-xs font-mono font-bold text-slate-300">10k</button>
+                            <button type="button" onclick="setItemDiscountQuick(this, '50000')" class="min-h-[32px] px-2.5 rounded-lg bg-slate-900 hover:bg-amber-500/20 active:scale-95 border border-slate-800 text-xs font-mono font-bold text-slate-300">50k</button>
+                            <button type="button" onclick="setItemDiscountQuick(this, '')" class="min-h-[32px] px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 active:scale-95 border border-slate-800 text-xs font-semibold text-slate-400">Xóa</button>
                         </div>
                     </div>
                 </div>
 
                 <!-- Dòng xem trước Thành tiền & Hoa hồng của món -->
-                <div class="flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-800/80 pt-2 px-2 py-1 bg-slate-900/50 rounded-lg">
-                    <span>Thành tiền: <strong class="item-subtotal-text text-slate-100 font-mono">${formatVND(initialSubtotal)}</strong></span>
+                <div class="flex items-center justify-between text-xs text-slate-300 border-t border-slate-800/80 pt-2 px-2.5 py-1.5 bg-slate-900/50 rounded-lg">
+                    <span>Thành tiền: <strong class="item-subtotal-text text-white font-mono">${formatVND(initialSubtotal)}</strong></span>
                     <span>Hoa hồng 4%: <strong class="item-comm-text text-emerald-400 font-mono">${formatVND(initialComm)}</strong></span>
                 </div>
             `;
@@ -1143,13 +1230,16 @@
                 const rawPrice = parseFloat(r.querySelector('.item-price').value) || 0;
                 const actualPrice = Math.round(rawPrice * 1000);
                 const q = Math.max(1, parseInt(r.querySelector('.item-qty').value) || 1);
-                const rawDisc = parseFloat(r.querySelector('.item-discount').value) || 0;
-                const actualDisc = Math.max(0, Math.round(rawDisc * 1000));
-                itemsTotal += Math.max(0, (actualPrice * q) - actualDisc);
+                const rawSubtotal = actualPrice * q;
+                const parsedDisc = parseDiscountInput(r.querySelector('.item-discount').value, rawSubtotal);
+                itemsTotal += Math.max(0, rawSubtotal - parsedDisc.amount);
             });
 
-            const rawOrderDisc = parseFloat(document.getElementById('orderDiscount').value) || 0;
-            const actualOrderDisc = Math.max(0, Math.round(rawOrderDisc * 1000));
+            const orderDiscInput = document.getElementById('orderDiscount').value;
+            const parsedOrderDisc = parseDiscountInput(orderDiscInput, itemsTotal);
+            document.getElementById('orderDiscountBadge').textContent = formatDiscountBadgeText(parsedOrderDisc);
+
+            const actualOrderDisc = parsedOrderDisc.amount;
             const finalTotal = Math.max(0, itemsTotal - actualOrderDisc);
             const comm = Math.round(finalTotal * 0.04);
 
@@ -1159,7 +1249,7 @@
                 itemsRow.classList.remove('hidden');
                 discRow.classList.remove('hidden');
                 document.getElementById('previewItemsTotal').textContent = formatVND(itemsTotal);
-                document.getElementById('previewOrderDiscount').textContent = '-' + formatVND(actualOrderDisc);
+                document.getElementById('previewOrderDiscount').textContent = formatDiscountBadgeText(parsedOrderDisc);
             } else {
                 itemsRow.classList.add('hidden');
                 discRow.classList.add('hidden');
@@ -1212,20 +1302,21 @@
                 document.getElementById('modalIcon').className = 'fa-solid fa-pen-to-square';
                 document.getElementById('customerInfo').value = order.customer_info;
                 document.getElementById('orderDate').value = order.order_date;
-                document.getElementById('orderDiscount').value = toThousandDisplay(order.discount);
-                updateOrderDiscountPreview();
+                document.getElementById('orderDiscount').value = order.discount_input || (order.discount > 0 ? String(Math.round(order.discount)) : '');
 
                 const container = document.getElementById('itemsContainer');
                 container.innerHTML = '';
 
                 if (order.items && order.items.length > 0) {
                     order.items.forEach(it => {
-                        addItemRow(it.item_name, it.price, it.quantity, it.discount);
+                        const itDiscInput = it.discount_input || (it.discount > 0 ? String(Math.round(it.discount)) : '');
+                        addItemRow(it.item_name, it.price, it.quantity, itDiscInput);
                     });
                 } else {
                     addItemRow();
                 }
 
+                updateOrderDiscountPreview();
                 document.getElementById('orderModal').classList.remove('hidden');
                 document.body.style.overflow = 'hidden';
             } catch (err) {
@@ -1241,25 +1332,44 @@
             const orderId = document.getElementById('editOrderId').value;
             const customerInfo = document.getElementById('customerInfo').value.trim();
             const orderDate = document.getElementById('orderDate').value;
-            const rawOrderDiscount = parseFloat(document.getElementById('orderDiscount').value) || 0;
-            const orderDiscount = Math.max(0, Math.round(rawOrderDiscount * 1000));
+            const orderDiscountInput = document.getElementById('orderDiscount').value.trim();
 
             const rows = document.querySelectorAll('.item-row');
             const items = [];
+            let itemsTotal = 0;
             for (let r of rows) {
                 const name = r.querySelector('.item-name').value.trim();
                 const rawPrice = parseFloat(r.querySelector('.item-price').value) || 0;
                 const actualPrice = Math.round(rawPrice * 1000);
                 const quantity = Math.max(1, parseInt(r.querySelector('.item-qty').value) || 1);
-                const rawDisc = parseFloat(r.querySelector('.item-discount').value) || 0;
-                const itemDiscount = Math.max(0, Math.round(rawDisc * 1000));
+                const itemDiscInput = r.querySelector('.item-discount').value.trim();
+                const parsedItemDisc = parseDiscountInput(itemDiscInput, actualPrice * quantity);
 
                 if (!name) {
                     showToast('Vui lòng nhập tên món hàng', 'error');
                     r.querySelector('.item-name').focus();
                     return;
                 }
-                items.push({ item_name: name, price: actualPrice, quantity, discount: itemDiscount });
+                if (!parsedItemDisc.valid) {
+                    showToast('Giảm giá món không hợp lệ (VD: 10% hoặc 10000)', 'error');
+                    r.querySelector('.item-discount').focus();
+                    return;
+                }
+                itemsTotal += Math.max(0, actualPrice * quantity - parsedItemDisc.amount);
+                items.push({
+                    item_name: name,
+                    price: actualPrice,
+                    quantity,
+                    discount: parsedItemDisc.amount,
+                    discount_input: itemDiscInput
+                });
+            }
+
+            const parsedOrderDisc = parseDiscountInput(orderDiscountInput, itemsTotal);
+            if (!parsedOrderDisc.valid) {
+                showToast('Giảm giá hóa đơn không hợp lệ (VD: 10% hoặc 10000)', 'error');
+                document.getElementById('orderDiscount').focus();
+                return;
             }
 
             if (items.length === 0) {
@@ -1282,7 +1392,8 @@
                     body: JSON.stringify({
                         customer_info: customerInfo,
                         order_date: orderDate,
-                        discount: orderDiscount,
+                        discount: parsedOrderDisc.amount,
+                        discount_input: orderDiscountInput,
                         items: items
                     })
                 });
